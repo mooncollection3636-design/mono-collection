@@ -789,6 +789,31 @@ export async function fillFirebase(source: 'starter' | 'browser') {
   await track(rest.commit())
 }
 
+// Adds the demo pieces (ten per section, with photos) that aren't in the
+// shop yet. Returns how many were added.
+export async function addDemoProducts(): Promise<number> {
+  const have = new Set(state.products.map((product) => product.id))
+  const missing = seedCopy().filter((product) => !have.has(product.id))
+  if (missing.length === 0) return 0
+  const now = Date.now()
+  const stamped = missing.map((product, index) => ({
+    ...product,
+    createdAt: product.createdAt ?? new Date(now - index * 1000).toISOString(),
+  }))
+  if (firebaseEnabled && db) {
+    for (let start = 0; start < stamped.length; start += 20) {
+      const batch = writeBatch(db)
+      for (const product of stamped.slice(start, start + 20)) {
+        batch.set(doc(db, 'products', product.id), clean(product))
+      }
+      await track(batch.commit())
+    }
+  } else {
+    commitLocal({ products: [...state.products, ...stamped] })
+  }
+  return stamped.length
+}
+
 /* ---------- Photos ---------- */
 
 // In Firebase mode photos are saved inside the product's database record,

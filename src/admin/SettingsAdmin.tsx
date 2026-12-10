@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { RotateCcw } from 'lucide-react'
-import { firebaseEnabled, resetShop, updateSettings, useShop } from '../shared/store/shopStore'
+import { PackagePlus, RotateCcw } from 'lucide-react'
+import { addDemoProducts, firebaseEnabled, resetShop, updateSettings, useShop } from '../shared/store/shopStore'
 import type { ShopSettings } from '../shared/types/product'
 import { safely } from './adminShared'
+import { seedProducts } from '../shared/data/products'
 
 export function SettingsAdmin() {
   const { settings } = useShop()
@@ -12,6 +13,37 @@ export function SettingsAdmin() {
     freeShippingOver: String(settings.freeShippingOver),
   })
   const [saved, setSaved] = useState(false)
+  const [demo, setDemo] = useState<{ working: boolean; message: string; failed: boolean }>({
+    working: false,
+    message: '',
+    failed: false,
+  })
+
+  const loadDemo = async () => {
+    setDemo({ working: true, message: '', failed: false })
+    try {
+      const added = await addDemoProducts()
+      setDemo({
+        working: false,
+        failed: false,
+        message:
+          added === 0
+            ? 'All the demo pieces are already in your shop.'
+            : `Added ${added} demo pieces${firebaseEnabled ? ' — saved to Firebase and live on the website' : ''}.`,
+      })
+    } catch (error) {
+      const code = (error as { code?: string })?.code ?? ''
+      setDemo({
+        working: false,
+        failed: true,
+        message: code.includes('permission-denied')
+          ? 'Firebase refused this. Sign in as the shop admin first, then try again.'
+          : error instanceof Error
+            ? error.message
+            : 'The demo pieces could not be added.',
+      })
+    }
+  }
   const [error, setError] = useState('')
 
   const set = (key: keyof ShopSettings, value: string) => {
@@ -118,6 +150,29 @@ export function SettingsAdmin() {
           {saved && <span className="saved-note">Saved ✓</span>}
         </div>
       </form>
+
+      <section className="admin-card demo-card">
+        <h2>Demo products</h2>
+        <p className="admin-hint">
+          Adds {seedProducts.length} demo pieces — ten in each section, with real photos —
+          so the shop looks full while you test. Pieces already in your shop are skipped;
+          edit or delete any of them later from Products.
+        </p>
+        <div className="form-actions">
+          <button
+            className="admin-button primary"
+            disabled={demo.working}
+            onClick={loadDemo}
+            type="button"
+          >
+            <PackagePlus size={16} />
+            {demo.working ? ' Uploading…' : ' Add demo products'}
+          </button>
+          {demo.message && (
+            <span className={demo.failed ? 'admin-error' : 'saved-note'}>{demo.message}</span>
+          )}
+        </div>
+      </section>
 
       {!firebaseEnabled && (
       <section className="admin-card danger-zone">
