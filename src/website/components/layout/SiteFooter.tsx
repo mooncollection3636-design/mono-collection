@@ -1,6 +1,7 @@
 import type { Category } from '../../../shared/types/product'
 import { instagramHandle, instagramUrl } from '../../data/social'
 import { InstagramIcon } from './InstagramIcon'
+import { Crescent } from '../../../shared/Crescent'
 
 type SiteFooterProps = {
   categories: readonly Category[]
@@ -15,9 +16,9 @@ export function SiteFooter({
     <footer className="site-footer">
       <div className="footer-main">
         <div className="footer-brand">
-          <a aria-label="Mono home" className="wordmark footer-wordmark" href="#top">
-            mono<span>.</span>
-            <small>HANDMADE, HEARTMADE</small>
+          <a aria-label="Moon Collection home" className="wordmark footer-wordmark" href="#top">
+            moon<Crescent />
+            <small>COLLECTION</small>
           </a>
           <p>
             Small-batch treasures for everyday living.
@@ -51,19 +52,13 @@ export function SiteFooter({
             </button>
           ))}
         </div>
-        <div className="footer-column">
-          <h3>HERE TO HELP</h3>
-          <a href="mailto:hello@monostudio.shop">Get in touch</a>
-          <a href="mailto:hello@monostudio.shop">Shipping &amp; returns</a>
-          <a href="mailto:hello@monostudio.shop">A little FAQ</a>
-        </div>
         <div className="footer-aside">
           <span>GOOD THINGS, MADE TO LAST.</span>
           <span>EST. WITH LOVE — 2025</span>
         </div>
       </div>
       <div className="footer-bottom">
-        <span>© 2025 mono studio. Made slowly, with love.</span>
+        <span>© 2025 Moon Collection. Handmade, heartmade.</span>
         <div><a href="#top">Privacy</a><a href={instagramUrl} rel="noopener noreferrer" target="_blank">Instagram ↗</a></div>
       </div>
     </footer>

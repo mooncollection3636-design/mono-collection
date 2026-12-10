@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Crescent } from '../../../shared/Crescent'
 import {
   ArrowUpRight,
   Menu,
@@ -48,13 +49,13 @@ export function SiteHeader({
       <AnnouncementBar />
       <header className="site-header">
         <a
-          aria-label="Mono home"
+          aria-label="Moon Collection home"
           className="wordmark"
           href="#top"
           onClick={() => onCategorySelect('All pieces')}
         >
-          mono<span>.</span>
-          <small>HANDMADE, HEARTMADE</small>
+          moon<Crescent />
+          <small>COLLECTION</small>
         </a>
 
         <nav className="desktop-nav" aria-label="Shop collections">

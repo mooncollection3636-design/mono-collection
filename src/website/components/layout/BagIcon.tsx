@@ -3,7 +3,7 @@ type BagIconProps = {
 }
 
 // The shop's own bag icon: a soft tote drawn in the same fine line as the rest
-// of the site, with a rust dot that echoes the full stop in the "mono." logo.
+// of the site, with a rust dot that echoes the rust crescent in the Moon Collection logo.
 export function BagIcon({ size = 22 }: BagIconProps) {
   return (
     <svg
@@ -28,7 +28,7 @@ export function BagIcon({ size = 22 }: BagIconProps) {
         strokeLinejoin="round"
         strokeWidth="1.5"
       />
-      {/* the mono. full stop */}
+      {/* the rust accent from the logo */}
       <circle className="bag-icon-dot" cx="12" cy="15.2" r="1.35" />
     </svg>
   )

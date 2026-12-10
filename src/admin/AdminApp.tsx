@@ -30,6 +30,7 @@ import {
   useShop,
   type SyncState,
 } from '../shared/store/shopStore'
+import { Crescent } from '../shared/Crescent'
 import { Dashboard } from './Dashboard'
 import { OrderDetail, OrdersAdmin } from './OrdersAdmin'
 import { ProductForm } from './ProductForm'
@@ -187,7 +188,7 @@ function AdminShell({
     <div className="admin">
       <aside className="admin-sidebar">
         <a className="admin-brand" href="#/admin">
-          mono<span>.</span>
+          moon<Crescent />
           <small>ADMIN</small>
         </a>
         <nav aria-label="Admin">
@@ -455,7 +456,7 @@ function FirebaseLogin({ onCancel }: { onCancel?: () => void }) {
     <div className="admin-login">
       <form className="admin-login-card" onSubmit={submit}>
         <div className="admin-brand">
-          mono<span>.</span>
+          moon<Crescent />
           <small>ADMIN</small>
         </div>
         <h1>Sign in to manage your shop</h1>
@@ -523,7 +524,7 @@ function AdminLogin({
     <div className="admin-login">
       <form className="admin-login-card" onSubmit={submit}>
         <div className="admin-brand">
-          mono<span>.</span>
+          moon<Crescent />
           <small>ADMIN</small>
         </div>
         <h1>Sign in to manage your shop</h1>

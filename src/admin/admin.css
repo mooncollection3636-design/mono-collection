@@ -56,8 +56,12 @@
   line-height: 1;
 }
 
-.admin-brand > span {
+.admin-brand .crescent {
+  width: 0.38em;
+  height: 0.38em;
+  align-self: flex-start;
   color: var(--rust);
+  transform: rotate(-12deg);
 }
 
 .admin-brand small {

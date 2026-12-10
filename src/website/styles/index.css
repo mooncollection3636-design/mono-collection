@@ -107,18 +107,19 @@ input:focus-visible {
   text-decoration: none;
 }
 
-/* The rust full stop: a little larger, and it lifts on hover */
-.wordmark > span {
-  display: inline-block;
-  margin-left: 1px;
+/* The rust crescent rises beside the word, and tilts on hover */
+.wordmark .crescent {
+  width: 0.36em;
+  height: 0.36em;
+  margin: 0.02em 0 0 0.08em;
+  align-self: flex-start;
   color: var(--rust);
-  font-size: 1.15em;
-  line-height: 0;
-  transition: transform 260ms ease;
+  transform: rotate(-12deg);
+  transition: transform 320ms ease;
 }
 
-.wordmark:hover > span {
-  transform: translateY(-6px);
+.wordmark:hover .crescent {
+  transform: rotate(-36deg) translateY(-3px);
 }
 
 /* Tagline sits under the word with a short rust rule in front */
@@ -133,7 +134,7 @@ input:focus-visible {
   font-family: "DM Sans", "Helvetica Neue", sans-serif;
   font-size: 9.5px;
   font-weight: 600;
-  letter-spacing: 0.26em;
+  letter-spacing: 0.42em;
   white-space: nowrap;
 }
 
@@ -2319,7 +2320,7 @@ input:focus-visible {
   min-height: 320px;
   padding: 80px 0 64px;
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr 1fr;
+  grid-template-columns: 1.5fr 1fr 1fr;
   gap: 56px;
   border-bottom: 1px solid #dcd7cc;
 }
