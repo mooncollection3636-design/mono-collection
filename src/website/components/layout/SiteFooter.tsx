@@ -1,4 +1,6 @@
 import type { Category } from '../../../shared/types/product'
+import { instagramHandle, instagramUrl } from '../../data/social'
+import { InstagramIcon } from './InstagramIcon'
 
 type SiteFooterProps = {
   categories: readonly Category[]
@@ -22,6 +24,20 @@ export function SiteFooter({
             <br />
             Made with care, kept with love.
           </p>
+          <a
+            className="footer-instagram"
+            href={instagramUrl}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            <span className="footer-instagram-icon">
+              <InstagramIcon size={20} />
+            </span>
+            <span>
+              <small>Follow us on Instagram</small>
+              @{instagramHandle}
+            </span>
+          </a>
         </div>
         <div className="footer-column">
           <h3>THE COLLECTION</h3>
@@ -48,7 +64,7 @@ export function SiteFooter({
       </div>
       <div className="footer-bottom">
         <span>© 2025 mono studio. Made slowly, with love.</span>
-        <div><a href="#top">Privacy</a><a href="#top">Instagram ↗</a></div>
+        <div><a href="#top">Privacy</a><a href={instagramUrl} rel="noopener noreferrer" target="_blank">Instagram ↗</a></div>
       </div>
     </footer>
   )
