@@ -15,7 +15,7 @@ export function Newsletter() {
       <div className="contact-buttons">
       <a
         className="whatsapp-button"
-        href={whatsappUrl('Hello! I have a question about the Mono collection.')}
+        href={whatsappUrl('Hello! I have a question about Moon Collection.')}
         rel="noopener noreferrer"
         target="_blank"
       >

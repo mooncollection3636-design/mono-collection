@@ -503,7 +503,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               <a
                 className="admin-button"
                 href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
-                  `Hi ${order.customer.name.split(' ')[0]}, this is mono. about your order ${order.id}.`,
+                  `Hi ${order.customer.name.split(' ')[0]}, this is Moon Collection about your order ${order.id}.`,
                 )}`}
                 rel="noreferrer"
                 target="_blank"
