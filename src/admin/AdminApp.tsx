@@ -1,9 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
+  CircleCheck,
   CloudUpload,
+  TriangleAlert,
+  X,
   ExternalLink,
+  Eye,
   LayoutDashboard,
   LoaderCircle,
+  LogIn,
   LogOut,
   Package,
   Receipt,
@@ -23,6 +28,7 @@ import {
   saleStatus,
   startOrdersSync,
   useShop,
+  type SyncState,
 } from '../shared/store/shopStore'
 import { Dashboard } from './Dashboard'
 import { OrderDetail, OrdersAdmin } from './OrdersAdmin'
@@ -43,6 +49,12 @@ const SESSION_KEY = 'mono.admin.session'
 // opens directly. Set this back to true to turn the passcode on again.
 const REQUIRE_LOGIN = false
 
+// Firebase mode — TEMPORARY: open the admin without the sign-in screen.
+// Visitors can look around, but the database rules still only let the shop
+// admin save changes or see orders, so a Sign in button stays available.
+// Set this back to true to require sign-in before the admin opens.
+const REQUIRE_FIREBASE_LOGIN = false
+
 type AdminAppProps = {
   // The part of the address after "#/admin", e.g. "/orders/MONO-1001".
   path: string
@@ -54,6 +66,7 @@ export function AdminApp({ path }: AdminAppProps) {
 
 function FirebaseAdmin({ path }: AdminAppProps) {
   const session = useAdminSession()
+  const [wantsLogin, setWantsLogin] = useState(false)
 
   if (session.status === 'loading') {
     return (
@@ -64,8 +77,26 @@ function FirebaseAdmin({ path }: AdminAppProps) {
       </div>
     )
   }
-  if (session.status === 'signed-out') return <FirebaseLogin />
-  return <AdminShell email={session.email} onSignOut={adminSignOut} path={path} />
+  if (session.status === 'signed-out') {
+    if (REQUIRE_FIREBASE_LOGIN || wantsLogin) {
+      return (
+        <FirebaseLogin
+          onCancel={REQUIRE_FIREBASE_LOGIN ? undefined : () => setWantsLogin(false)}
+        />
+      )
+    }
+    return <AdminShell onSignIn={() => setWantsLogin(true)} path={path} />
+  }
+  return (
+    <AdminShell
+      email={session.email}
+      onSignOut={() => {
+        setWantsLogin(false)
+        adminSignOut()
+      }}
+      path={path}
+    />
+  )
 }
 
 function LocalAdmin({ path }: AdminAppProps) {
@@ -104,13 +135,24 @@ function LocalAdmin({ path }: AdminAppProps) {
 function AdminShell({
   path,
   email,
+  onSignIn,
   onSignOut,
-}: AdminAppProps & { email?: string; onSignOut?: () => void }) {
-  const { orders, products, ready, sales } = useShop()
+}: AdminAppProps & { email?: string; onSignIn?: () => void; onSignOut?: () => void }) {
+  const { orders, products, ready, sales, sync } = useShop()
   const [ordersError, setOrdersError] = useState('')
 
   // Orders are private: fetch them only once signed in, stop on sign-out.
-  useEffect(() => startOrdersSync(setOrdersError), [])
+  // (In view-only mode nobody is signed in, so orders are not fetched.)
+  const viewOnly = Boolean(onSignIn)
+  useEffect(() => (viewOnly ? undefined : startOrdersSync(setOrdersError)), [viewOnly])
+
+  // Changes still on their way to Firebase would be lost if the tab closed.
+  useEffect(() => {
+    if (sync.saving === 0) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [sync.saving])
 
   const [, section = '', id = ''] = path.split('/')
   const pending = orders.filter((order) => order.status === 'Pending').length
@@ -163,10 +205,16 @@ function AdminShell({
           ))}
         </nav>
         <div className="admin-sidebar-foot">
+          {firebaseEnabled && <SyncBadge sync={sync} />}
           {email && <p className="admin-signed-in" title={email}>{email}</p>}
           <a className="admin-nav-link" href="#top">
             <ExternalLink size={18} strokeWidth={1.7} /> View store
           </a>
+          {onSignIn && (
+            <button className="admin-nav-link" onClick={onSignIn} type="button">
+              <LogIn size={18} strokeWidth={1.7} /> Sign in
+            </button>
+          )}
           {onSignOut && (
             <button className="admin-nav-link" onClick={onSignOut} type="button">
               <LogOut size={18} strokeWidth={1.7} /> Sign out
@@ -175,82 +223,201 @@ function AdminShell({
         </div>
       </aside>
       <main className="admin-main">
+        {viewOnly && (
+          <section className="view-only">
+            <Eye size={20} />
+            <p>
+              <strong>Viewing without signing in.</strong> You can look around, but
+              changes won’t be saved and customer orders stay hidden until you sign in
+              as the shop admin.
+            </p>
+            <button className="admin-button primary" onClick={onSignIn} type="button">
+              Sign in
+            </button>
+          </section>
+        )}
         {ordersError && <p className="admin-alert">{ordersError}</p>}
-        {firebaseEnabled && ready && products.length === 0 && <FirstRunBanner />}
+        {firebaseEnabled && <SyncAlert sync={sync} />}
+        {firebaseEnabled && ready && !viewOnly && <FirstRunBanner empty={products.length === 0} />}
         {page}
       </main>
     </div>
   )
 }
 
-// Shown when the Firebase database has no products yet.
-function FirstRunBanner() {
-  const [working, setWorking] = useState(false)
-  const [error, setError] = useState('')
-  const local = browserData()
-
-  const fill = async (source: 'starter' | 'browser') => {
-    setWorking(true)
-    setError('')
-    try {
-      await fillFirebase(source)
-    } catch (caught) {
-      const code = (caught as { code?: string })?.code ?? ''
-      setError(
-        code.includes('permission-denied')
-          ? 'Firebase refused the upload. Check that your email is listed as the admin in firestore.rules and the rules are published.'
-          : caught instanceof Error
-            ? caught.message
-            : 'The upload failed.',
-      )
-      setWorking(false)
-    }
+// Small status line in the sidebar: is the admin really talking to Firebase?
+function SyncBadge({ sync }: { sync: SyncState }) {
+  let tone = 'ok'
+  let text = 'Live · connected to Firebase'
+  if (sync.stuck || sync.connection === 'unreachable') {
+    tone = 'bad'
+    text = 'Not reaching Firebase'
+  } else if (sync.connection === 'connecting') {
+    tone = 'wait'
+    text = 'Connecting to Firebase…'
+  } else if (sync.saving > 0) {
+    tone = 'wait'
+    text = 'Saving to Firebase…'
   }
-
   return (
-    <section className="first-run">
-      <span className="first-run-icon">
-        <CloudUpload size={22} />
-      </span>
-      <div>
-        <h2>Your online shop is connected — and empty</h2>
-        <p>
-          Add your first product, or start from what you already have.
-          {local && (
-            <>
-              {' '}
-              This browser has {local.products} products, {local.sales} sales and{' '}
-              {local.orders} orders saved from the demo.
-            </>
-          )}
-        </p>
-        {error && <p className="admin-error">{error}</p>}
-      </div>
-      <div className="first-run-actions">
-        {local && (
-          <button
-            className="admin-button primary"
-            disabled={working}
-            onClick={() => fill('browser')}
-            type="button"
-          >
-            {working ? 'Uploading…' : 'Upload this browser’s data'}
-          </button>
+    <p className={`sync-badge ${tone}`} role="status">
+      <span className="sync-dot" />
+      <span>
+        {text}
+        {tone === 'ok' && sync.lastSavedAt && (
+          <small>
+            Last saved{' '}
+            {new Date(sync.lastSavedAt).toLocaleTimeString('en-PK', {
+              hour: 'numeric',
+              minute: '2-digit',
+            })}
+          </small>
         )}
-        <button
-          className={local ? 'admin-button' : 'admin-button primary'}
-          disabled={working}
-          onClick={() => fill('starter')}
-          type="button"
-        >
-          {working && !local ? 'Uploading…' : 'Load the starting products'}
-        </button>
+      </span>
+    </p>
+  )
+}
+
+// Big warning when changes show in the admin but are not on the website.
+function SyncAlert({ sync }: { sync: SyncState }) {
+  if (!sync.stuck && sync.connection !== 'unreachable') return null
+  return (
+    <section className="sync-alert" role="alert">
+      <TriangleAlert size={22} />
+      <div>
+        <h2>
+          {sync.saving > 0
+            ? `${sync.saving} change${sync.saving === 1 ? ' is' : 's are'} not saved yet`
+            : 'This admin can’t reach Firebase'}
+        </h2>
+        <p>
+          What you see here is not on the website yet. This is usually caused by an ad
+          blocker or browser shield, antivirus “web protection”, a VPN, or no internet.
+          Turn it off for this site (or try another browser) and keep this tab open —
+          waiting changes are sent automatically once the connection works.
+        </p>
       </div>
     </section>
   )
 }
 
-function FirebaseLogin() {
+// Fills an empty Firebase shop. Stays on screen until Firebase confirms the
+// upload, so it can't look finished when nothing was saved.
+function FirstRunBanner({ empty }: { empty: boolean }) {
+  const { sync } = useShop()
+  const [phase, setPhase] = useState<'idle' | 'working' | 'done'>('idle')
+  const [error, setError] = useState('')
+  const local = browserData()
+
+  if (phase === 'idle' && !empty) return null
+
+  const fill = async (source: 'starter' | 'browser') => {
+    setPhase('working')
+    setError('')
+    try {
+      await fillFirebase(source)
+      setPhase('done')
+    } catch (caught) {
+      const code = (caught as { code?: string })?.code ?? ''
+      setError(
+        code.includes('permission-denied')
+          ? 'Firebase refused the upload. Check that you are signed in as mooncollection3636@gmail.com and that the security rules are published.'
+          : caught instanceof Error
+            ? caught.message
+            : 'The upload failed.',
+      )
+      setPhase('idle')
+    }
+  }
+
+  if (phase === 'done') {
+    return (
+      <section className="first-run done">
+        <span className="first-run-icon">
+          <CircleCheck size={22} />
+        </span>
+        <div>
+          <h2>Saved to Firebase — your products are live</h2>
+          <p>Firebase confirmed the upload. Open the website to see them.</p>
+        </div>
+        <div className="first-run-actions">
+          <a className="admin-button primary" href="/" rel="noreferrer" target="_blank">
+            View the website
+          </a>
+          <button
+            aria-label="Close"
+            className="admin-button"
+            onClick={() => setPhase('idle')}
+            type="button"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      </section>
+    )
+  }
+
+  const working = phase === 'working'
+  return (
+    <section className="first-run">
+      <span className="first-run-icon">
+        {working ? <LoaderCircle className="spin" size={22} /> : <CloudUpload size={22} />}
+      </span>
+      <div>
+        <h2>
+          {working
+            ? 'Uploading to Firebase…'
+            : 'Your online shop is connected — and empty'}
+        </h2>
+        <p>
+          {working ? (
+            sync.stuck ? (
+              <strong>
+                Firebase hasn’t confirmed the upload yet — see the warning above.
+              </strong>
+            ) : (
+              'Waiting for Firebase to confirm. Keep this tab open.'
+            )
+          ) : (
+            <>
+              Add your first product, or start from what you already have.
+              {local && (
+                <>
+                  {' '}
+                  This browser has {local.products} products, {local.sales} sales and{' '}
+                  {local.orders} orders saved from the demo.
+                </>
+              )}
+            </>
+          )}
+        </p>
+        {error && <p className="admin-error">{error}</p>}
+      </div>
+      {!working && (
+        <div className="first-run-actions">
+          {local && (
+            <button
+              className="admin-button primary"
+              onClick={() => fill('browser')}
+              type="button"
+            >
+              Upload this browser’s data
+            </button>
+          )}
+          <button
+            className={local ? 'admin-button' : 'admin-button primary'}
+            onClick={() => fill('starter')}
+            type="button"
+          >
+            Load the starting products
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function FirebaseLogin({ onCancel }: { onCancel?: () => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -322,9 +489,15 @@ function FirebaseLogin() {
         <button className="admin-muted-link" onClick={reset} type="button">
           Forgot password?
         </button>
-        <a className="admin-muted-link" href="#top">
-          ← Back to the store
-        </a>
+        {onCancel ? (
+          <button className="admin-muted-link" onClick={onCancel} type="button">
+            ← Back to the dashboard
+          </button>
+        ) : (
+          <a className="admin-muted-link" href="#top">
+            ← Back to the store
+          </a>
+        )}
       </form>
     </div>
   )

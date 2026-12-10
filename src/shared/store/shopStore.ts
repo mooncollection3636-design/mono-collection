@@ -52,6 +52,20 @@ export type ShopState = {
   settings: ShopSettings
   // False until the first products arrive from Firebase.
   ready: boolean
+  sync: SyncState
+}
+
+// How the connection to Firebase is doing (always 'local' in demo mode).
+export type SyncState = {
+  // 'connecting' until Firebase's server answers; 'live' once it has;
+  // 'unreachable' if it hasn't answered after a while or the link dropped.
+  connection: 'local' | 'connecting' | 'live' | 'unreachable'
+  // Changes sent but not yet confirmed by Firebase's server.
+  saving: number
+  // True when a change has waited too long for Firebase to confirm it.
+  stuck: boolean
+  // When Firebase last confirmed a change.
+  lastSavedAt: number | null
 }
 
 export const defaultSettings: ShopSettings = {
@@ -111,6 +125,7 @@ const initialState = (): ShopState => {
       settings: { ...defaultSettings },
       cart,
       ready: false,
+      sync: { connection: 'connecting', saving: 0, stuck: false, lastSavedAt: null },
     }
   }
   const local = readLocal()
@@ -121,6 +136,7 @@ const initialState = (): ShopState => {
     settings: local?.settings ?? { ...defaultSettings },
     cart,
     ready: true,
+    sync: { connection: 'local', saving: 0, stuck: false, lastSavedAt: null },
   }
 }
 
@@ -211,8 +227,42 @@ export function setErrorReporter(reporter: (message: string) => void) {
   reportError = reporter
 }
 
+// Firebase shows a change on screen at once, but only counts it as saved when
+// its server confirms. Keep count of changes still waiting, so the admin can
+// say "Saving…" and warn when they aren't getting through.
+const STUCK_AFTER = 10_000
+const waiting = new Map<number, number>()
+let waitId = 0
+
+const setSync = (patch: Partial<SyncState>) => setState({ sync: { ...state.sync, ...patch } })
+
+const refreshWaiting = () => {
+  const oldest = Math.min(...waiting.values())
+  setSync({
+    saving: waiting.size,
+    stuck: waiting.size > 0 && Date.now() - oldest >= STUCK_AFTER,
+  })
+}
+
+function track<T>(write: Promise<T>): Promise<T> {
+  const id = ++waitId
+  waiting.set(id, Date.now())
+  refreshWaiting()
+  const timer = window.setTimeout(refreshWaiting, STUCK_AFTER + 50)
+  return write
+    .then((result) => {
+      setSync({ lastSavedAt: Date.now(), connection: 'live' })
+      return result
+    })
+    .finally(() => {
+      waiting.delete(id)
+      window.clearTimeout(timer)
+      refreshWaiting()
+    })
+}
+
 const send = (write: Promise<unknown>) => {
-  write.catch((error) => reportError(friendlyError(error)))
+  track(write).catch((error) => reportError(friendlyError(error)))
 }
 
 /* ---------- Live data from Firebase ---------- */
@@ -230,16 +280,35 @@ const clean = <T extends object>(data: T) =>
 
 if (firebaseEnabled && db) {
   const firestore = db
+  // If Firebase's server hasn't answered within 12 seconds, say so.
+  window.setTimeout(() => {
+    if (state.sync.connection === 'connecting') setSync({ connection: 'unreachable' })
+  }, 12_000)
+
   onSnapshot(
     collection(firestore, 'products'),
+    // Also hear about connection changes, not only data changes.
+    { includeMetadataChanges: true },
     (snapshot) => {
       const products = snapshot.docs
         .map((item) => withId<Product>(item.id, item.data()))
         .sort(byNewest)
-      setState({ products, ready: true })
+      const fromServer = !snapshot.metadata.fromCache
+      setState({
+        products,
+        ready: state.ready || fromServer || products.length > 0,
+        sync: {
+          ...state.sync,
+          connection: fromServer
+            ? 'live'
+            : state.sync.connection === 'live'
+              ? 'unreachable'
+              : state.sync.connection,
+        },
+      })
     },
     (error) => {
-      setState({ ready: true })
+      setState({ ready: true, sync: { ...state.sync, connection: 'unreachable' } })
       reportError(friendlyError(error))
     },
   )
@@ -490,7 +559,7 @@ export async function placeOrder(
     // One transaction: check stock against the latest numbers, take the next
     // order number, save the order and reduce stock — all or nothing, so two
     // customers can't buy the same last piece.
-    const order = await runTransaction(firestore, async (tx) => {
+    const order = await track(runTransaction(firestore, async (tx) => {
       const counterRef = doc(firestore, 'meta', 'orders')
       const counter = await tx.get(counterRef)
       const fresh: Product[] = []
@@ -521,7 +590,7 @@ export async function placeOrder(
         })
       }
       return placed
-    })
+    }))
     rememberPlaced(order)
     saveCart([])
     return order
@@ -702,7 +771,7 @@ export async function fillFirebase(source: 'starter' | 'browser') {
       const createdAt = product.createdAt ?? new Date(now - (start + index) * 1000).toISOString()
       batch.set(doc(db!, 'products', product.id), clean({ ...product, createdAt }))
     })
-    await batch.commit()
+    await track(batch.commit())
   }
 
   const rest = writeBatch(db)
@@ -717,7 +786,7 @@ export async function fillFirebase(source: 'starter' | 'browser') {
     1000,
   )
   if (lastOrder > 1000) rest.set(doc(db, 'meta', 'orders'), { last: lastOrder })
-  await rest.commit()
+  await track(rest.commit())
 }
 
 /* ---------- Photos ---------- */

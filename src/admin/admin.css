@@ -3435,6 +3435,101 @@ button.admin-muted-link {
   gap: 10px;
 }
 
+.first-run.done {
+  border-color: #bfd8c6;
+  background: linear-gradient(135deg, #f4fbf6, #e8f4ec);
+}
+
+.first-run.done .first-run-icon {
+  background: #2f6b45;
+}
+
+.first-run strong {
+  color: #8a3b1c;
+  font-weight: 600;
+}
+
+/* Connection to Firebase */
+
+.sync-badge {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: 12px;
+  background: rgba(241, 236, 228, 0.07);
+  color: #f1ece4;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.sync-badge small {
+  display: block;
+  color: rgba(241, 236, 228, 0.55);
+  font-size: 12px;
+}
+
+.sync-dot {
+  width: 9px;
+  height: 9px;
+  margin-top: 4px;
+  flex: none;
+  border-radius: 50%;
+  background: #5cc283;
+  box-shadow: 0 0 0 4px rgba(92, 194, 131, 0.18);
+}
+
+.sync-badge.wait .sync-dot {
+  background: #e0b04a;
+  box-shadow: 0 0 0 4px rgba(224, 176, 74, 0.2);
+  animation: sync-pulse 1.2s ease-in-out infinite;
+}
+
+.sync-badge.bad {
+  background: rgba(214, 92, 60, 0.18);
+}
+
+.sync-badge.bad .sync-dot {
+  background: #e3684a;
+  box-shadow: 0 0 0 4px rgba(227, 104, 74, 0.25);
+}
+
+@keyframes sync-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.sync-alert {
+  margin-bottom: 24px;
+  padding: 20px 22px;
+  display: flex;
+  gap: 16px;
+  border: 1px solid #e8b9a6;
+  border-radius: 18px;
+  background: #fbeee7;
+  color: #8a3b1c;
+}
+
+.sync-alert svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.sync-alert h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.sync-alert p {
+  margin: 0;
+  color: #7a4a35;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
 @media (max-width: 800px) {
   .first-run {
     grid-template-columns: 1fr;
@@ -3508,5 +3603,41 @@ button.admin-muted-link {
     grid-template-columns: 0 1fr;
     gap: 0;
     color: transparent;
+  }
+}
+
+/* Firebase admin opened without signing in */
+
+.view-only {
+  margin-bottom: 24px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid #e6dccd;
+  border-radius: 16px;
+  background: #fffaf3;
+  color: #4a4339;
+}
+
+.view-only svg {
+  flex: none;
+  color: #a0522d;
+}
+
+.view-only p {
+  margin: 0;
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.view-only strong {
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .view-only {
+    flex-wrap: wrap;
   }
 }

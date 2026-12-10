@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react'
+import { useShop } from '../../../shared/store/shopStore'
 import { ProductCard } from './ProductCard'
 import type {
   CollectionFilter,
@@ -26,6 +27,7 @@ export function ProductSection({
   search,
   wishlist,
 }: ProductSectionProps) {
+  const { ready } = useShop()
   const query = search.trim()
 
   return (
@@ -53,7 +55,12 @@ export function ProductSection({
         )}
       </div>
 
-      {products.length > 0 ? (
+      {!ready ? (
+        <div className="empty-results" role="status">
+          <span className="tiny-sun">✳</span>
+          <h3>Loading the collection…</h3>
+        </div>
+      ) : products.length > 0 ? (
         <div className="product-grid">
           {products.map((product, index) => (
             <ProductCard
