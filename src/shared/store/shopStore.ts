@@ -792,12 +792,19 @@ export async function fillFirebase(source: 'starter' | 'browser') {
 /* ---------- Photos ---------- */
 
 // In Firebase mode photos are saved inside the product's database record,
-// which can hold at most 1 MB, so keep each photo under about 600 KB.
-const MAX_PHOTO_CHARS = 800_000
+// which can hold at most 1 MB. All of a product's photos together must stay
+// under PHOTO_BUDGET, so each one gets an equal share.
+export const MAX_PHOTOS = 6
+export const PHOTO_BUDGET = 900_000
+const MAX_PHOTO_CHARS = Math.floor(PHOTO_BUDGET / MAX_PHOTOS)
+
+// A product's photos, cover first.
+export const productPhotos = (product: Pick<Product, 'image' | 'images'>) =>
+  product.images?.length ? product.images : product.image ? [product.image] : []
 
 // Shrinks an uploaded photo to at most 1000px on its longest side and saves it
 // as a JPEG (usually 100–250 KB), lowering quality further if still too big.
-export function readPhoto(file: File): Promise<string> {
+export function readPhoto(file: File, maxChars = MAX_PHOTO_CHARS): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!file.type.startsWith('image/')) {
       reject(new Error('Please choose an image file (JPG, PNG or WebP).'))
@@ -808,8 +815,8 @@ export function readPhoto(file: File): Promise<string> {
     image.onload = () => {
       URL.revokeObjectURL(url)
       let longest = 1000
-      let quality = 0.82
-      for (let attempt = 0; attempt < 6; attempt++) {
+      let quality = 0.8
+      for (let attempt = 0; attempt < 10; attempt++) {
         const scale = Math.min(1, longest / Math.max(image.width, image.height))
         const canvas = document.createElement('canvas')
         canvas.width = Math.round(image.width * scale)
@@ -823,12 +830,12 @@ export function readPhoto(file: File): Promise<string> {
         context.fillRect(0, 0, canvas.width, canvas.height)
         context.drawImage(image, 0, 0, canvas.width, canvas.height)
         const result = canvas.toDataURL('image/jpeg', quality)
-        if (result.length <= MAX_PHOTO_CHARS) {
+        if (result.length <= maxChars) {
           resolve(result)
           return
         }
-        quality = Math.max(0.5, quality - 0.1)
-        longest = Math.round(longest * 0.85)
+        quality = Math.max(0.55, quality - 0.06)
+        longest = Math.round(longest * 0.9)
       }
       reject(new Error('This photo is too detailed to save. Try a smaller or simpler photo.'))
     }

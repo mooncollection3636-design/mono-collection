@@ -21,6 +21,9 @@ export type Product = {
   note: string
   // Hidden products stay in the admin but are not shown in the shop.
   visible: boolean
+  // Every photo, cover first (image is always the cover). Older products
+  // only have image.
+  images?: string[]
   // When it was added (used to list newest first). Missing on older products.
   createdAt?: string
 }

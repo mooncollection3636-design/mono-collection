@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Scissors,
   Shirt,
+  Star,
   Trash2,
   UploadCloud,
   X,
@@ -19,7 +20,11 @@ import {
 import {
   addProduct,
   deleteProduct,
+  firebaseEnabled,
   formatPKR,
+  MAX_PHOTOS,
+  PHOTO_BUDGET,
+  productPhotos,
   readPhoto,
   updateProduct,
   useShop,
@@ -34,7 +39,8 @@ type Draft = {
   price: string
   salePrice: string
   stock: string
-  image: string
+  // Cover first.
+  photos: string[]
   visible: boolean
 }
 
@@ -52,7 +58,7 @@ const toDraft = (product?: Product): Draft => ({
   price: product ? String(product.price) : '',
   salePrice: product?.salePrice != null ? String(product.salePrice) : '',
   stock: product ? String(product.stock) : '1',
-  image: product?.image ?? '',
+  photos: product ? productPhotos(product) : [],
   visible: product?.visible ?? true,
 })
 
@@ -66,10 +72,12 @@ export function ProductForm({ productId }: { productId: string | null }) {
   const [photoError, setPhotoError] = useState('')
   const [dragging, setDragging] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [showLink, setShowLink] = useState(
-    () => Boolean(existing?.image && !existing.image.startsWith('data:')),
-  )
-  const fileInput = useRef<HTMLInputElement>(null)
+  const [showLink, setShowLink] = useState(false)
+  const [link, setLink] = useState('')
+  // Which photo is shown large.
+  const [active, setActive] = useState(0)
+  const addInput = useRef<HTMLInputElement>(null)
+  const replaceInput = useRef<HTMLInputElement>(null)
 
   if (productId && !existing) {
     return (
@@ -87,12 +95,47 @@ export function ProductForm({ productId }: { productId: string | null }) {
     setErrors((current) => ({ ...current, [key]: undefined }))
   }
 
-  const takePhoto = async (file: File | undefined) => {
+  const photos = draft.photos
+  const shown = Math.min(active, Math.max(photos.length - 1, 0))
+  const setPhotos = (change: (current: string[]) => string[]) => {
+    setDraft((current) => ({ ...current, photos: change(current.photos) }))
+    setErrors((current) => ({ ...current, photos: undefined }))
+  }
+
+  // Adds new photos after the ones already there (up to MAX_PHOTOS).
+  const addPhotos = async (files: FileList | File[] | null | undefined) => {
+    const list = Array.from(files ?? []).filter((file) => file.type.startsWith('image/'))
+    if (list.length === 0) return
+    const room = MAX_PHOTOS - photos.length
+    setPhotoError(
+      room <= 0
+        ? `A product can have up to ${MAX_PHOTOS} photos. Remove one to add another.`
+        : list.length > room
+          ? `Only ${room} more fit (up to ${MAX_PHOTOS} photos), so the first ${room} were added.`
+          : '',
+    )
+    if (room <= 0) return
+    setBusy(true)
+    const firstNew = photos.length
+    for (const file of list.slice(0, room)) {
+      try {
+        const photo = await readPhoto(file)
+        setPhotos((current) => [...current, photo].slice(0, MAX_PHOTOS))
+      } catch (error) {
+        setPhotoError(error instanceof Error ? error.message : 'That photo could not be used.')
+      }
+    }
+    setActive(firstNew)
+    setBusy(false)
+  }
+
+  const replacePhoto = async (file: File | undefined) => {
     if (!file) return
     setPhotoError('')
     setBusy(true)
     try {
-      set('image', await readPhoto(file))
+      const photo = await readPhoto(file)
+      setPhotos((current) => current.map((item, index) => (index === shown ? photo : item)))
     } catch (error) {
       setPhotoError(error instanceof Error ? error.message : 'That photo could not be used.')
     } finally {
@@ -100,10 +143,37 @@ export function ProductForm({ productId }: { productId: string | null }) {
     }
   }
 
+  const removePhoto = (index: number) => {
+    setPhotos((current) => current.filter((_, i) => i !== index))
+    setActive((current) => (current >= index ? Math.max(0, current - 1) : current))
+    setPhotoError('')
+  }
+
+  const makeCover = (index: number) => {
+    setPhotos((current) => [current[index], ...current.filter((_, i) => i !== index)])
+    setActive(0)
+  }
+
+  const addLink = () => {
+    const url = link.trim()
+    if (!/^https?:\/\/\S+$/.test(url)) {
+      setPhotoError('Paste a full link starting with https://')
+      return
+    }
+    if (photos.length >= MAX_PHOTOS) {
+      setPhotoError(`A product can have up to ${MAX_PHOTOS} photos. Remove one to add another.`)
+      return
+    }
+    setPhotos((current) => [...current, url])
+    setActive(photos.length)
+    setLink('')
+    setPhotoError('')
+  }
+
   const onDrop = (event: DragEvent) => {
     event.preventDefault()
     setDragging(false)
-    void takePhoto(event.dataTransfer.files[0])
+    void addPhotos(event.dataTransfer.files)
   }
 
   const price = toNumber(draft.price)
@@ -124,7 +194,11 @@ export function ProductForm({ productId }: { productId: string | null }) {
       next.salePrice = 'Must be above 0 and lower than the price.'
     }
     if (!Number.isInteger(stock) || stock < 0) next.stock = 'Enter a whole number, 0 or more.'
-    if (!draft.image) next.image = 'Add a photo so customers can see it.'
+    if (photos.length === 0) next.photos = 'Add a photo so customers can see it.'
+    const photoSize = photos.reduce((sum, photo) => sum + photo.length, 0)
+    if (firebaseEnabled && photoSize > PHOTO_BUDGET) {
+      next.photos = 'These photos are too large together. Remove one, or remove and re-add the older ones so they get resized.'
+    }
     setErrors(next)
     if (Object.keys(next).length > 0) return
 
@@ -135,7 +209,8 @@ export function ProductForm({ productId }: { productId: string | null }) {
       price: Math.round(price),
       salePrice: sale === null ? null : Math.round(sale),
       stock,
-      image: draft.image,
+      image: photos[0],
+      images: photos,
       visible: draft.visible,
     }
     const saved = safely(() =>
@@ -180,12 +255,12 @@ export function ProductForm({ productId }: { productId: string | null }) {
             className={[
               'photo-drop',
               dragging && 'dragging',
-              draft.image && 'has-photo',
-              errors.image && 'invalid',
+              photos.length > 0 && 'has-photo',
+              errors.photos && 'invalid',
             ]
               .filter(Boolean)
               .join(' ')}
-            onClick={() => !draft.image && fileInput.current?.click()}
+            onClick={() => photos.length === 0 && addInput.current?.click()}
             onDragLeave={() => setDragging(false)}
             onDragOver={(event) => {
               event.preventDefault()
@@ -193,22 +268,37 @@ export function ProductForm({ productId }: { productId: string | null }) {
             }}
             onDrop={onDrop}
           >
-            {draft.image ? (
+            {photos.length > 0 ? (
               <>
-                <img alt="Product preview" src={draft.image} />
+                <img alt={`Photo ${shown + 1} of ${photos.length}`} src={photos[shown]} />
                 {validSale && <span className="preview-sale">SALE −{discount}%</span>}
+                {shown === 0 && photos.length > 1 && (
+                  <span className="cover-tag">
+                    <Star size={13} fill="currentColor" /> Cover
+                  </span>
+                )}
+                {busy && (
+                  <span className="photo-busy">
+                    <RefreshCw className="spin" size={15} /> Preparing photos…
+                  </span>
+                )}
                 <div className="photo-overlay">
+                  {shown > 0 && (
+                    <button className="photo-chip" onClick={() => makeCover(shown)} type="button">
+                      <Star size={15} /> Make cover
+                    </button>
+                  )}
                   <button
                     className="photo-chip"
-                    onClick={() => fileInput.current?.click()}
+                    onClick={() => replaceInput.current?.click()}
                     type="button"
                   >
                     <RefreshCw size={15} /> Replace
                   </button>
                   <button
-                    aria-label="Remove photo"
+                    aria-label="Remove this photo"
                     className="photo-chip icon"
-                    onClick={() => set('image', '')}
+                    onClick={() => removePhoto(shown)}
                     type="button"
                   >
                     <X size={15} />
@@ -220,40 +310,112 @@ export function ProductForm({ productId }: { productId: string | null }) {
                 <span className="photo-drop-icon">
                   {busy ? <RefreshCw className="spin" size={26} /> : <UploadCloud size={28} />}
                 </span>
-                <strong>{busy ? 'Preparing photo…' : 'Drop your photo here'}</strong>
-                <span>JPG, PNG or WebP · portrait looks best</span>
+                <strong>{busy ? 'Preparing photos…' : 'Drop your photos here'}</strong>
+                <span>
+                  Up to {MAX_PHOTOS} photos · JPG, PNG or WebP · the first one is the cover
+                </span>
                 <span className="photo-drop-button">
                   <ImagePlus size={16} /> Browse files
                 </span>
               </button>
             )}
           </div>
+
+          {photos.length > 0 && (
+            <div className="photo-strip">
+              {photos.map((photo, index) => (
+                <div
+                  className={index === shown ? 'photo-thumb active' : 'photo-thumb'}
+                  key={`${index}-${photo.slice(-24)}`}
+                >
+                  <button
+                    aria-label={`Show photo ${index + 1}`}
+                    aria-pressed={index === shown}
+                    className="photo-thumb-view"
+                    onClick={() => setActive(index)}
+                    type="button"
+                  >
+                    <img alt="" src={photo} />
+                    {index === 0 && <span className="photo-thumb-cover">Cover</span>}
+                  </button>
+                  <button
+                    aria-label={`Remove photo ${index + 1}`}
+                    className="photo-thumb-remove"
+                    onClick={() => removePhoto(index)}
+                    type="button"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ))}
+              {photos.length < MAX_PHOTOS && (
+                <button
+                  className="photo-thumb add"
+                  disabled={busy}
+                  onClick={() => addInput.current?.click()}
+                  type="button"
+                >
+                  {busy ? <RefreshCw className="spin" size={18} /> : <Plus size={18} />}
+                  <span>Add</span>
+                </button>
+              )}
+            </div>
+          )}
+          {photos.length > 0 && (
+            <p className="photo-count">
+              {photos.length} of {MAX_PHOTOS} photos · drop more on the photo, or click a
+              thumbnail and choose “Make cover”
+            </p>
+          )}
+
+          <input
+            accept="image/*"
+            hidden
+            multiple
+            onChange={(event) => {
+              void addPhotos(event.target.files)
+              event.target.value = ''
+            }}
+            ref={addInput}
+            type="file"
+          />
           <input
             accept="image/*"
             hidden
             onChange={(event) => {
-              void takePhoto(event.target.files?.[0])
+              void replacePhoto(event.target.files?.[0])
               event.target.value = ''
             }}
-            ref={fileInput}
+            ref={replaceInput}
             type="file"
           />
-          {(photoError || errors.image) && (
-            <p className="admin-error">{photoError || errors.image}</p>
+          {(photoError || errors.photos) && (
+            <p className="admin-error">{photoError || errors.photos}</p>
           )}
 
           {showLink ? (
-            <label className="admin-field link-field">
-              Photo link
-              <span className="input-with-icon">
-                <Link2 size={16} />
-                <input
-                  onChange={(event) => set('image', event.target.value.trim())}
-                  placeholder="https://…"
-                  value={draft.image.startsWith('data:') ? '' : draft.image}
-                />
+            <div className="admin-field link-field">
+              Add a photo link
+              <span className="link-add">
+                <span className="input-with-icon">
+                  <Link2 size={16} />
+                  <input
+                    onChange={(event) => setLink(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        addLink()
+                      }
+                    }}
+                    placeholder="https://…"
+                    value={link}
+                  />
+                </span>
+                <button className="admin-button" onClick={addLink} type="button">
+                  Add
+                </button>
               </span>
-            </label>
+            </div>
           ) : (
             <button className="link-toggle" onClick={() => setShowLink(true)} type="button">
               <Link2 size={15} /> Use a photo link instead

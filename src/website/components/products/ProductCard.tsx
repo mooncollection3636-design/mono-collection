@@ -1,10 +1,12 @@
-import { Heart, ShoppingBag } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronLeft, ChevronRight, Heart, ShoppingBag } from 'lucide-react'
 import type { Product } from '../../../shared/types/product'
 import {
   currentPrice,
   discountPercent,
   formatPKR,
   isOnSale,
+  productPhotos,
   saleEndsAt,
 } from '../../../shared/store/shopStore'
 
@@ -41,16 +43,53 @@ export function ProductCard({
   const lowStock = !soldOut && product.stock <= LOW_STOCK
   const stockState = soldOut ? 'sold-out' : lowStock ? 'low' : 'ok'
   const stockFill = Math.min(product.stock / FULL_STOCK, 1) * 100
+  const photos = productPhotos(product)
+  const [shown, setShown] = useState(0)
+  const current = Math.min(shown, photos.length - 1)
+  const step = (by: number) => setShown((current + by + photos.length) % photos.length)
 
   return (
     <article className={soldOut ? 'product-card sold-out' : 'product-card'}>
       <div className="product-image-wrap">
         <img
-          alt={product.name}
+          alt={photos.length > 1 ? `${product.name}, photo ${current + 1} of ${photos.length}` : product.name}
           className="product-image"
+          key={current}
           loading={index > 2 ? 'lazy' : 'eager'}
-          src={product.image}
+          src={photos[current]}
         />
+        {photos.length > 1 && (
+          <>
+            <button
+              aria-label="Previous photo"
+              className="photo-arrow prev"
+              onClick={() => step(-1)}
+              type="button"
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <button
+              aria-label="Next photo"
+              className="photo-arrow next"
+              onClick={() => step(1)}
+              type="button"
+            >
+              <ChevronRight size={18} />
+            </button>
+            <div className="photo-dots">
+              {photos.map((_, dot) => (
+                <button
+                  aria-label={`Show photo ${dot + 1}`}
+                  aria-pressed={dot === current}
+                  className={dot === current ? 'active' : undefined}
+                  key={dot}
+                  onClick={() => setShown(dot)}
+                  type="button"
+                />
+              ))}
+            </div>
+          </>
+        )}
         {onSale ? (
           <span className="product-number sale">
             SALE −{discountPercent(product)}%
