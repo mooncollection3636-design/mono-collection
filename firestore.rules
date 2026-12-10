@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// Security rules for the mono. shop.
+//
+// Put your admin email(s) in isAdmin() below, then publish these rules:
+// Firebase console -> Firestore Database -> Rules -> paste -> Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in [
+          'YOUR-ADMIN-EMAIL@example.com'
+        ];
+    }
+
+    // Products: everyone can see them; only the admin changes them.
+    // A customer's order may only lower the stock, never raise it or touch
+    // anything else.
+    match /products/{productId} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
+            && request.resource.data.stock is int
+            && request.resource.data.stock >= 0
+            && request.resource.data.stock < resource.data.stock);
+    }
+
+    // Sale campaigns and shop settings: public to read, admin to change.
+    match /sales/{saleId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Orders hold customers' names, phones and addresses: only the admin
+    // reads them. A customer may create a new order, as Pending and Unpaid.
+    match /orders/{orderId} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isAdmin()
+        || (request.resource.data.id == orderId
+            && request.resource.data.status == 'Pending'
+            && request.resource.data.paymentStatus == 'Unpaid'
+            && request.resource.data.items is list
+            && request.resource.data.items.size() > 0
+            && request.resource.data.total is number
+            && request.resource.data.total > 0);
+    }
+
+    // The order-number counter: a customer can only move it up by one.
+    match /meta/orders {
+      allow read: if true;
+      allow write: if isAdmin()
+        || (resource == null && request.resource.data.last == 1001)
+        || (resource != null && request.resource.data.last == resource.data.last + 1);
+    }
+  }
+}

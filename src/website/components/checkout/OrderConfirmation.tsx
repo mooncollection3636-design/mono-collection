@@ -1,5 +1,5 @@
 import { ArrowRight, CircleCheck } from 'lucide-react'
-import { formatPKR, paymentDetails, useShop } from '../../../shared/store/shopStore'
+import { formatPKR, getPlacedOrder, paymentDetails, useShop } from '../../../shared/store/shopStore'
 import { CheckoutSteps } from './CheckoutPage'
 
 type OrderConfirmationProps = {
@@ -8,8 +8,8 @@ type OrderConfirmationProps = {
 }
 
 export function OrderConfirmation({ orderId, onContinue }: OrderConfirmationProps) {
-  const { orders, settings } = useShop()
-  const order = orders.find((item) => item.id === orderId)
+  const { settings } = useShop()
+  const order = getPlacedOrder(orderId)
 
   if (!order) {
     return (

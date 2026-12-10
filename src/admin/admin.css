@@ -3336,6 +3336,111 @@
   text-decoration: none;
 }
 
+button.admin-muted-link {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+}
+
+.admin-muted-link:hover {
+  color: var(--ink);
+}
+
+.admin-notice {
+  margin: 4px 0 0;
+  color: #2f6b45;
+  font-size: 14px;
+}
+
+.admin-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #f1ece4;
+  font-size: 15px;
+}
+
+.spin {
+  animation: admin-spin 0.9s linear infinite;
+}
+
+@keyframes admin-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Firebase: signed-in email, alerts, first run ---------- */
+
+.admin-signed-in {
+  margin: 0 0 6px;
+  padding: 0 14px;
+  overflow: hidden;
+  color: rgba(241, 236, 228, 0.6);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-alert {
+  margin: 0 0 20px;
+  padding: 14px 18px;
+  border: 1px solid #e8c4b3;
+  border-radius: 14px;
+  background: #fbf0ea;
+  color: #8a3b1c;
+  font-size: 14px;
+}
+
+.first-run {
+  margin-bottom: 24px;
+  padding: 22px 24px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 18px;
+  border: 1px solid #e6dccd;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #fffaf3, #f6eee2);
+}
+
+.first-run-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--ink);
+  color: #f1ece4;
+}
+
+.first-run h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.first-run p {
+  margin: 0;
+  color: #6f685d;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.first-run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 800px) {
+  .first-run {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---------- Smaller screens ---------- */
 
 @media (max-width: 1100px) {

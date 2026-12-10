@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { RotateCcw } from 'lucide-react'
-import { resetShop, updateSettings, useShop } from '../shared/store/shopStore'
+import { firebaseEnabled, resetShop, updateSettings, useShop } from '../shared/store/shopStore'
 import type { ShopSettings } from '../shared/types/product'
 import { safely } from './adminShared'
 
@@ -31,7 +31,7 @@ export function SettingsAdmin() {
       setError('Free-shipping amount must be 0 or more.')
       return
     }
-    if (draft.adminPasscode.trim().length < 4) {
+    if (!firebaseEnabled && draft.adminPasscode.trim().length < 4) {
       setError('The admin passcode needs at least 4 characters.')
       return
     }
@@ -101,6 +101,7 @@ export function SettingsAdmin() {
           </div>
         </section>
 
+        {!firebaseEnabled && (
         <section className="admin-card">
           <h2>Admin passcode</h2>
           {text('adminPasscode', 'Passcode')}
@@ -109,6 +110,7 @@ export function SettingsAdmin() {
             this browser; it is not real security.
           </p>
         </section>
+        )}
 
         {error && <p className="admin-error">{error}</p>}
         <div className="form-actions">
@@ -117,6 +119,7 @@ export function SettingsAdmin() {
         </div>
       </form>
 
+      {!firebaseEnabled && (
       <section className="admin-card danger-zone">
         <h2>Start over</h2>
         <p className="admin-hint">
@@ -126,6 +129,7 @@ export function SettingsAdmin() {
           <RotateCcw size={16} /> Reset shop data
         </button>
       </section>
+      )}
     </div>
   )
 }

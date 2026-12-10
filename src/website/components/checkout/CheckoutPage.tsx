@@ -91,6 +91,7 @@ export function CheckoutPage({ onBack, onPlaced }: CheckoutPageProps) {
   const [reference, setReference] = useState('')
   const [errors, setErrors] = useState<Partial<Record<keyof Customer, string>>>({})
   const [formError, setFormError] = useState('')
+  const [placing, setPlacing] = useState(false)
 
   const lines = cart.flatMap((line) => {
     const product = products.find((item) => item.id === line.productId)
@@ -171,8 +172,9 @@ export function CheckoutPage({ onBack, onPlaced }: CheckoutPageProps) {
     </label>
   )
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (placing) return
     const next: typeof errors = {}
     if (customer.name.trim().length < 2) next.name = 'Please enter your full name.'
     const digits = customer.phone.replace(/\D/g, '')
@@ -194,8 +196,10 @@ export function CheckoutPage({ onBack, onPlaced }: CheckoutPageProps) {
       return
     }
 
+    setFormError('')
+    setPlacing(true)
     try {
-      const order = placeOrder(
+      const order = await placeOrder(
         {
           name: customer.name.trim(),
           phone: customer.phone.trim(),
@@ -209,11 +213,16 @@ export function CheckoutPage({ onBack, onPlaced }: CheckoutPageProps) {
       )
       onPlaced(order.id)
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Something went wrong.')
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : 'Something went wrong. Please try again.',
+      )
+      setPlacing(false)
     }
   }
 
-  if (lines.length === 0) {
+  if (lines.length === 0 && !placing) {
     return (
       <section className="checkout-page">
         <button className="back-link" onClick={onBack} type="button">
@@ -410,8 +419,9 @@ export function CheckoutPage({ onBack, onPlaced }: CheckoutPageProps) {
             </div>
           </div>
           {formError && <p className="form-error">{formError}</p>}
-          <button className="checkout-button" type="submit">
-            <Lock size={16} /> Place order · {formatPKR(total)}
+          <button className="checkout-button" disabled={placing} type="submit">
+            <Lock size={16} />{' '}
+            {placing ? 'Placing your order…' : `Place order · ${formatPKR(total)}`}
           </button>
           <ul className="trust-list">
             <li><ShieldCheck size={16} /> Your details are only used for this order</li>

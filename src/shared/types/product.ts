@@ -21,6 +21,8 @@ export type Product = {
   note: string
   // Hidden products stay in the admin but are not shown in the shop.
   visible: boolean
+  // When it was added (used to list newest first). Missing on older products.
+  createdAt?: string
 }
 
 export type CartLine = {
